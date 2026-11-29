@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="modular_arm">
+  <xacro:arg name="dof" default="4"/>
+  <xacro:arg name="controllers_file" default=""/>
+  <link name="world"/>
+  <joint name="world_fixed" type="fixed"><parent link="world"/><child link="base_link"/></joint>
+  <xacro:property name="dof" value="$(arg dof)"/>
+
+  <material name="grey"><color rgba="0.6 0.6 0.65 1"/></material>
+
+  <!-- Silindir icin analitik atalet tensoru (COM link ortasinda) -->
+  <xacro:macro name="cyl_inertial" params="m r h">
+    <inertial>
+      <origin xyz="0 0 ${h/2}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+               iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Modul: bir revolute eklem + ona bagli link -->
+  <xacro:macro name="arm_module" params="name parent origin_xyz axis length:=0.3 radius:=0.04 mass:=1.0">
+    <link name="${name}_link">
+      <visual>
+        <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+        <material name="grey"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      </collision>
+      <xacro:cyl_inertial m="${mass}" r="${radius}" h="${length}"/>
+    </link>
+    <joint name="${name}_joint" type="revolute">
+      <parent link="${parent}"/>
+      <child link="${name}_link"/>
+      <origin xyz="${origin_xyz}" rpy="0 0 0"/>
+      <axis xyz="${axis}"/>
+      <limit lower="${-170*pi/180}" upper="${170*pi/180}" effort="50" velocity="2.0"/>
+      <dynamics damping="0.5" friction="0.1"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Baz -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1" length="0.1"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1" length="0.1"/></geometry>
+    </collision>
+    <xacro:cyl_inertial m="3.0" r="0.1" h="0.1"/>
+  </link>
+
+  <!-- Ortak 4 eklem -->
+  <xacro:arm_module name="shoulder_yaw"   parent="base_link"      origin_xyz="0 0 0.1"  axis="0 0 1" length="0.2"  radius="0.05"  mass="1.5"/>
+  <xacro:arm_module name="shoulder_pitch" parent="shoulder_yaw_link" origin_xyz="0 0 0.2"  axis="0 1 0" length="0.3"  radius="0.04"  mass="1.2"/>
+  <xacro:arm_module name="elbow_pitch"    parent="shoulder_pitch_link" origin_xyz="0 0 0.3" axis="0 1 0" length="0.25" radius="0.035" mass="0.9"/>
+  <xacro:arm_module name="wrist_pitch"    parent="elbow_pitch_link" origin_xyz="0 0 0.25" axis="0 1 0" length="0.1"  radius="0.03"  mass="0.4"/>
+
+  <!-- 6-DoF icin ek bilek modulleri -->
+  <xacro:if value="${dof >= 5}">
+    <xacro:arm_module name="wrist_roll" parent="wrist_pitch_link" origin_xyz="0 0 0.1" axis="0 0 1" length="0.08" radius="0.025" mass="0.3"/>
+  </xacro:if>
+  <xacro:if value="${dof >= 6}">
+    <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="0 1 0" length="0.06" radius="0.025" mass="0.2"/>
+  </xacro:if>
+  <xacro:include filename="$(find modular_arm_description)/urdf/modular_arm.ros2_control.xacro"/>
+</robot>
