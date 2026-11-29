@@ -1,0 +1,10 @@
+joint_states: 1492 mesaj, 14.91 s (sim), ort. hiz 100.06 Hz
+  dt min/max: 9.0/11.0 ms, 15 ms'den buyuk bosluk: 0
+
+Eklem bazli sonuclar (rad):
+  shoulder_yaw_joint     RMSE(hareket)=0.01463  max|e|=0.01517  kalici hata=8.46e-09
+  shoulder_pitch_joint   RMSE(hareket)=0.01755  max|e|=0.01820  kalici hata=1.01e-08
+  elbow_pitch_joint      RMSE(hareket)=0.02341  max|e|=0.02427  kalici hata=1.35e-08
+  wrist_pitch_joint      RMSE(hareket)=0.00878  max|e|=0.00910  kalici hata=5.08e-09
+
+Grafik: tracking_4dof.png
