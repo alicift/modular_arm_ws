@@ -67,7 +67,7 @@
     <xacro:arm_module name="wrist_roll" parent="wrist_pitch_link" origin_xyz="0 0 0.1" axis="0 0 1" length="0.08" radius="0.025" mass="0.3"/>
   </xacro:if>
   <xacro:if value="${dof >= 6}">
-    <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="0 1 0" length="0.06" radius="0.025" mass="0.2"/>
+    <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="1 0 0" length="0.06" radius="0.025" mass="0.2"/>
   </xacro:if>
   <xacro:include filename="$(find modular_arm_description)/urdf/modular_arm.ros2_control.xacro"/>
 </robot>
