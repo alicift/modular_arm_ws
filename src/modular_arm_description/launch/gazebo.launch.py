@@ -11,6 +11,9 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def launch_setup(context):
     dof = LaunchConfiguration('dof').perform(context)
+    headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
+    gz_args = '-r -s empty.sdf' if headless else '-r empty.sdf'
+
     pkg = get_package_share_directory('modular_arm_description')
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
     ctrl = os.path.join(pkg, 'config', f'controllers_{dof}dof.yaml')
@@ -21,7 +24,7 @@ def launch_setup(context):
     gz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': '-r -s empty.sdf'}.items())
+        launch_arguments={'gz_args': gz_args}.items())
 
     rsp = Node(package='robot_state_publisher', executable='robot_state_publisher',
                parameters=[{'robot_description': robot_description, 'use_sim_time': True}])
@@ -47,5 +50,6 @@ def launch_setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('dof', default_value='4'),
+        DeclareLaunchArgument('headless', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])
