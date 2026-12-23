@@ -5,7 +5,7 @@ controller_manager:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
     joint_trajectory_controller:
-      type: joint_trajectory_controller/JointTrajectoryController
+      type: effort_controllers/JointGroupEffortController
 
 joint_trajectory_controller:
   ros__parameters:
@@ -16,12 +16,4 @@ joint_trajectory_controller:
       - wrist_pitch_joint
       - wrist_roll_joint
       - wrist_yaw_joint
-    command_interfaces: [effort]
-    state_interfaces: [position, velocity]
-    gains:
-      shoulder_yaw_joint:   {p: 60.0, i: 1.0, d: 6.0, i_clamp: 5.0, ff_velocity_scale: 0.0}
-      shoulder_pitch_joint: {p: 120.0, i: 5.0, d: 12.0, i_clamp: 15.0, ff_velocity_scale: 0.0}
-      elbow_pitch_joint:    {p: 80.0, i: 3.0, d: 8.0, i_clamp: 10.0, ff_velocity_scale: 0.0}
-      wrist_pitch_joint:    {p: 40.0, i: 1.0, d: 4.0, i_clamp: 5.0, ff_velocity_scale: 0.0}
-      wrist_roll_joint:     {p: 20.0, i: 0.5, d: 2.0, i_clamp: 3.0, ff_velocity_scale: 0.0}
-      wrist_yaw_joint:      {p: 15.0, i: 0.5, d: 1.5, i_clamp: 2.0, ff_velocity_scale: 0.0}
+    interface_name: effort
