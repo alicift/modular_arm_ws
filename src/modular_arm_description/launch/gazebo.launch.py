@@ -13,16 +13,18 @@ def launch_setup(context):
     dof = LaunchConfiguration('dof').perform(context)
     gain = LaunchConfiguration('gain').perform(context)
     payload = LaunchConfiguration('payload').perform(context)
+    ctrl_mode = LaunchConfiguration('ctrl_mode').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
     gz_args = '-r -s empty.sdf' if headless else '-r empty.sdf'
 
     pkg = get_package_share_directory('modular_arm_description')
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
-    ctrl = os.path.join(pkg, 'config', f'controllers_{dof}dof.yaml')
+    ctrl_name = f'controllers_{dof}dof_effort.yaml' if ctrl_mode == 'effort' else f'controllers_{dof}dof.yaml'
+    ctrl = os.path.join(pkg, 'config', ctrl_name)
     robot_description = ParameterValue(
         Command([FindExecutable(name='xacro'), ' ', xacro_file,
                  ' dof:=', dof, ' gain:=', gain, ' payload:=', payload,
-                 ' controllers_file:=', ctrl]), value_type=str)
+                 ' ctrl_mode:=', ctrl_mode, ' controllers_file:=', ctrl]), value_type=str)
 
     gz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -55,6 +57,7 @@ def generate_launch_description():
         DeclareLaunchArgument('dof', default_value='4'),
         DeclareLaunchArgument('gain', default_value='1.0'),
         DeclareLaunchArgument('payload', default_value='0.0'),
+        DeclareLaunchArgument('ctrl_mode', default_value='position'),
         DeclareLaunchArgument('headless', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])
