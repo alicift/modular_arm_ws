@@ -12,6 +12,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def launch_setup(context):
     dof = LaunchConfiguration('dof').perform(context)
     gain = LaunchConfiguration('gain').perform(context)
+    payload = LaunchConfiguration('payload').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
     gz_args = '-r -s empty.sdf' if headless else '-r empty.sdf'
 
@@ -20,7 +21,8 @@ def launch_setup(context):
     ctrl = os.path.join(pkg, 'config', f'controllers_{dof}dof.yaml')
     robot_description = ParameterValue(
         Command([FindExecutable(name='xacro'), ' ', xacro_file,
-                 ' dof:=', dof, ' gain:=', gain, ' controllers_file:=', ctrl]), value_type=str)
+                 ' dof:=', dof, ' gain:=', gain, ' payload:=', payload,
+                 ' controllers_file:=', ctrl]), value_type=str)
 
     gz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -51,7 +53,8 @@ def launch_setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('dof', default_value='4'),
-        DeclareLaunchArgument('gain', default_value='0.1'),
+        DeclareLaunchArgument('gain', default_value='1.0'),
+        DeclareLaunchArgument('payload', default_value='0.0'),
         DeclareLaunchArgument('headless', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])

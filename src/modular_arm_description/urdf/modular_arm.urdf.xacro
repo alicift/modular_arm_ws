@@ -1,12 +1,15 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="modular_arm">
   <xacro:arg name="dof" default="4"/>
+  <xacro:arg name="payload" default="0.0"/>
   <xacro:arg name="controllers_file" default=""/>
   <link name="world"/>
   <joint name="world_fixed" type="fixed"><parent link="world"/><child link="base_link"/></joint>
   <xacro:property name="dof" value="$(arg dof)"/>
+  <xacro:property name="payload" value="$(arg payload)"/>
 
   <material name="grey"><color rgba="0.6 0.6 0.65 1"/></material>
+  <material name="orange"><color rgba="0.9 0.45 0.1 1"/></material>
 
   <!-- Silindir icin analitik atalet tensoru (COM link ortasinda) -->
   <xacro:macro name="cyl_inertial" params="m r h">
@@ -57,10 +60,10 @@
   </link>
 
   <!-- Ortak 4 eklem -->
-  <xacro:arm_module name="shoulder_yaw"   parent="base_link"      origin_xyz="0 0 0.1"  axis="0 0 1" length="0.2"  radius="0.05"  mass="1.5"/>
-  <xacro:arm_module name="shoulder_pitch" parent="shoulder_yaw_link" origin_xyz="0 0 0.2"  axis="0 1 0" length="0.3"  radius="0.04"  mass="1.2"/>
-  <xacro:arm_module name="elbow_pitch"    parent="shoulder_pitch_link" origin_xyz="0 0 0.3" axis="0 1 0" length="0.25" radius="0.035" mass="0.9"/>
-  <xacro:arm_module name="wrist_pitch"    parent="elbow_pitch_link" origin_xyz="0 0 0.25" axis="0 1 0" length="0.1"  radius="0.03"  mass="0.4"/>
+  <xacro:arm_module name="shoulder_yaw"   parent="base_link"           origin_xyz="0 0 0.1"  axis="0 0 1" length="0.2"  radius="0.05"  mass="1.5"/>
+  <xacro:arm_module name="shoulder_pitch" parent="shoulder_yaw_link"   origin_xyz="0 0 0.2"  axis="0 1 0" length="0.3"  radius="0.04"  mass="1.2"/>
+  <xacro:arm_module name="elbow_pitch"    parent="shoulder_pitch_link" origin_xyz="0 0 0.3"  axis="0 1 0" length="0.25" radius="0.035" mass="0.9"/>
+  <xacro:arm_module name="wrist_pitch"    parent="elbow_pitch_link"    origin_xyz="0 0 0.25" axis="0 1 0" length="0.1"  radius="0.03"  mass="0.4"/>
 
   <!-- 6-DoF icin ek bilek modulleri -->
   <xacro:if value="${dof >= 5}">
@@ -69,5 +72,31 @@
   <xacro:if value="${dof >= 6}">
     <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="1 0 0" length="0.06" radius="0.025" mass="0.2"/>
   </xacro:if>
+
+  <!-- Opsiyonel uc yuk (payload > 0 kg) -->
+  <xacro:if value="${payload > 0.0}">
+    <xacro:property name="ee_parent" value="${'wrist_yaw_link' if dof >= 6 else 'wrist_pitch_link'}"/>
+    <xacro:property name="ee_offset" value="${0.06 if dof >= 6 else 0.10}"/>
+    <link name="payload_link">
+      <visual>
+        <geometry><sphere radius="0.04"/></geometry>
+        <material name="orange"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="0.04"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${payload}"/>
+        <inertia ixx="${0.4*payload*0.04*0.04}" ixy="0" ixz="0"
+                 iyy="${0.4*payload*0.04*0.04}" iyz="0" izz="${0.4*payload*0.04*0.04}"/>
+      </inertial>
+    </link>
+    <joint name="payload_fixed" type="fixed">
+      <parent link="${ee_parent}"/>
+      <child link="payload_link"/>
+      <origin xyz="0 0 ${ee_offset + 0.04}" rpy="0 0 0"/>
+    </joint>
+  </xacro:if>
+
   <xacro:include filename="$(find modular_arm_description)/urdf/modular_arm.ros2_control.xacro"/>
 </robot>
