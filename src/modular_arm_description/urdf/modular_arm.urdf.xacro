@@ -8,8 +8,11 @@
   <xacro:property name="dof" value="$(arg dof)"/>
   <xacro:property name="payload" value="$(arg payload)"/>
 
-  <material name="grey"><color rgba="0.6 0.6 0.65 1"/></material>
-  <material name="orange"><color rgba="0.9 0.45 0.1 1"/></material>
+  <!-- Endustriyel renk paleti -->
+  <material name="anthracite"><color rgba="0.14 0.16 0.19 1"/></material>
+  <material name="silver"><color rgba="0.78 0.80 0.84 1"/></material>
+  <material name="steel"><color rgba="0.28 0.31 0.36 1"/></material>
+  <material name="orange"><color rgba="0.90 0.45 0.10 1"/></material>
 
   <!-- Silindir icin analitik atalet tensoru (COM link ortasinda) -->
   <xacro:macro name="cyl_inertial" params="m r h">
@@ -21,13 +24,32 @@
     </inertial>
   </xacro:macro>
 
-  <!-- Modul: bir revolute eklem + ona bagli link -->
-  <xacro:macro name="arm_module" params="name parent origin_xyz axis length:=0.3 radius:=0.04 mass:=1.0">
+  <!-- Modul: bir revolute eklem + ona bagli link (kinematik/atalet ayni, gorsel zenginlestirilmis) -->
+  <xacro:macro name="arm_module" params="name parent origin_xyz axis length:=0.3 radius:=0.04 mass:=1.0 cap_rpy:='0 0 0'">
     <link name="${name}_link">
+      <!-- Ana link govdesi -->
       <visual>
         <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
         <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
-        <material name="grey"/>
+        <material name="silver"/>
+      </visual>
+      <!-- Alt/Eklem motor muhafazasi (koyu antrasit) -->
+      <visual>
+        <origin xyz="0 0 0" rpy="${cap_rpy}"/>
+        <geometry><cylinder radius="${radius*1.32}" length="${radius*2.2}"/></geometry>
+        <material name="anthracite"/>
+      </visual>
+      <!-- Eklem vurgu halkasi (turuncu) -->
+      <visual>
+        <origin xyz="0 0 0" rpy="${cap_rpy}"/>
+        <geometry><cylinder radius="${radius*1.18}" length="${radius*2.45}"/></geometry>
+        <material name="orange"/>
+      </visual>
+      <!-- Ust bilezik halkasi -->
+      <visual>
+        <origin xyz="0 0 ${length*0.92}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${radius*1.12}" length="${length*0.08}"/></geometry>
+        <material name="anthracite"/>
       </visual>
       <collision>
         <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
@@ -45,12 +67,25 @@
     </joint>
   </xacro:macro>
 
-  <!-- Baz -->
+  <!-- Kademeli Endustriyel Taban -->
   <link name="base_link">
+    <!-- Ana silindir -->
     <visual>
       <origin xyz="0 0 0.05" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.1" length="0.1"/></geometry>
-      <material name="grey"/>
+      <geometry><cylinder radius="0.10" length="0.10"/></geometry>
+      <material name="anthracite"/>
+    </visual>
+    <!-- Genis alt montaj flansi -->
+    <visual>
+      <origin xyz="0 0 0.015" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.135" length="0.03"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <!-- Ust turuncu yaka halkasi -->
+    <visual>
+      <origin xyz="0 0 0.092" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.106" length="0.016"/></geometry>
+      <material name="orange"/>
     </visual>
     <collision>
       <origin xyz="0 0 0.05" rpy="0 0 0"/>
@@ -60,23 +95,61 @@
   </link>
 
   <!-- Ortak 4 eklem -->
-  <xacro:arm_module name="shoulder_yaw"   parent="base_link"           origin_xyz="0 0 0.1"  axis="0 0 1" length="0.2"  radius="0.05"  mass="1.5"/>
-  <xacro:arm_module name="shoulder_pitch" parent="shoulder_yaw_link"   origin_xyz="0 0 0.2"  axis="0 1 0" length="0.3"  radius="0.04"  mass="1.2"/>
-  <xacro:arm_module name="elbow_pitch"    parent="shoulder_pitch_link" origin_xyz="0 0 0.3"  axis="0 1 0" length="0.25" radius="0.035" mass="0.9"/>
-  <xacro:arm_module name="wrist_pitch"    parent="elbow_pitch_link"    origin_xyz="0 0 0.25" axis="0 1 0" length="0.1"  radius="0.03"  mass="0.4"/>
+  <xacro:arm_module name="shoulder_yaw"   parent="base_link"           origin_xyz="0 0 0.1"  axis="0 0 1" length="0.2"  radius="0.05"  mass="1.5" cap_rpy="0 0 0"/>
+  <xacro:arm_module name="shoulder_pitch" parent="shoulder_yaw_link"   origin_xyz="0 0 0.2"  axis="0 1 0" length="0.3"  radius="0.04"  mass="1.2" cap_rpy="${pi/2} 0 0"/>
+  <xacro:arm_module name="elbow_pitch"    parent="shoulder_pitch_link" origin_xyz="0 0 0.3"  axis="0 1 0" length="0.25" radius="0.035" mass="0.9" cap_rpy="${pi/2} 0 0"/>
+  <xacro:arm_module name="wrist_pitch"    parent="elbow_pitch_link"    origin_xyz="0 0 0.25" axis="0 1 0" length="0.1"  radius="0.03"  mass="0.4" cap_rpy="${pi/2} 0 0"/>
 
   <!-- 6-DoF icin ek bilek modulleri -->
   <xacro:if value="${dof >= 5}">
-    <xacro:arm_module name="wrist_roll" parent="wrist_pitch_link" origin_xyz="0 0 0.1" axis="0 0 1" length="0.08" radius="0.025" mass="0.3"/>
+    <xacro:arm_module name="wrist_roll" parent="wrist_pitch_link" origin_xyz="0 0 0.1" axis="0 0 1" length="0.08" radius="0.025" mass="0.3" cap_rpy="0 0 0"/>
   </xacro:if>
   <xacro:if value="${dof >= 6}">
-    <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="1 0 0" length="0.06" radius="0.025" mass="0.2"/>
+    <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="1 0 0" length="0.06" radius="0.025" mass="0.2" cap_rpy="0 ${pi/2} 0"/>
   </xacro:if>
+
+  <!-- 2 Parmakli Paralel Gripper (sadece gorsel, hafif ve sabit) -->
+  <xacro:property name="ee_parent" value="${'wrist_yaw_link' if dof >= 6 else 'wrist_pitch_link'}"/>
+  <xacro:property name="ee_offset" value="${0.06 if dof >= 6 else 0.10}"/>
+  <link name="gripper_visual_link">
+    <!-- Flans plakasi -->
+    <visual>
+      <origin xyz="0 0 0.012" rpy="0 0 0"/>
+      <geometry><box size="0.045 0.095 0.024"/></geometry>
+      <material name="anthracite"/>
+    </visual>
+    <!-- Sol parmak -->
+    <visual>
+      <origin xyz="0 0.036 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+      <material name="silver"/>
+    </visual>
+    <!-- Sag parmak -->
+    <visual>
+      <origin xyz="0 -0.036 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+      <material name="silver"/>
+    </visual>
+    <!-- Sol/Sag parmak ucu pedleri -->
+    <visual>
+      <origin xyz="0 0.027 0.072" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.027 0.072" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+  <joint name="gripper_visual_fixed" type="fixed">
+    <parent link="${ee_parent}"/>
+    <child link="gripper_visual_link"/>
+    <origin xyz="0 0 ${ee_offset}" rpy="0 0 0"/>
+  </joint>
 
   <!-- Opsiyonel uc yuk (payload > 0 kg) -->
   <xacro:if value="${payload > 0.0}">
-    <xacro:property name="ee_parent" value="${'wrist_yaw_link' if dof >= 6 else 'wrist_pitch_link'}"/>
-    <xacro:property name="ee_offset" value="${0.06 if dof >= 6 else 0.10}"/>
     <link name="payload_link">
       <visual>
         <geometry><sphere radius="0.04"/></geometry>
