@@ -16,6 +16,7 @@ def launch_setup(context):
     ctrl_mode = LaunchConfiguration('ctrl_mode').perform(context)
     world_arg = LaunchConfiguration('world').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
+    use_detach = LaunchConfiguration('use_detach').perform(context).lower() in ('true', '1', 'yes')
 
     pkg = get_package_share_directory('modular_arm_description')
     if world_arg == 'pick_place':
@@ -36,7 +37,7 @@ def launch_setup(context):
         )
     enable_detach = (
         'true'
-        if (int(dof) >= 6 and world_arg == 'pick_place' and ctrl_mode == 'position')
+        if (use_detach and int(dof) >= 6 and world_arg == 'pick_place' and ctrl_mode == 'position')
         else 'false'
     )
     robot_description = ParameterValue(
@@ -79,5 +80,6 @@ def generate_launch_description():
         DeclareLaunchArgument('ctrl_mode', default_value='position'),
         DeclareLaunchArgument('world', default_value='pick_place'),
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('use_detach', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

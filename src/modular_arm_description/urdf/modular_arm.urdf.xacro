@@ -146,6 +146,10 @@
       <material name="orange"/>
     </visual>
     <collision>
+      <origin xyz="0 -0.008 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+    </collision>
+    <collision>
       <origin xyz="0 0 0.032" rpy="0 0 0"/>
       <geometry><box size="0.018 0.014 0.065"/></geometry>
     </collision>
@@ -176,6 +180,10 @@
       <material name="orange"/>
     </visual>
     <collision>
+      <origin xyz="0 0.008 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+    </collision>
+    <collision>
       <origin xyz="0 0 0.032" rpy="0 0 0"/>
       <geometry><box size="0.018 0.014 0.065"/></geometry>
     </collision>
@@ -193,6 +201,24 @@
     <limit lower="0.0" upper="0.025" effort="20" velocity="0.2"/>
     <dynamics damping="0.2" friction="0.1"/>
   </joint>
+
+  <!-- Fiziksel kavrama icin parmak yuzey surtunmesi -->
+  <gazebo reference="left_finger_link">
+    <mu1>2.5</mu1>
+    <mu2>2.5</mu2>
+    <kp>100000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>0.01</maxVel>
+  </gazebo>
+  <gazebo reference="right_finger_link">
+    <mu1>2.5</mu1>
+    <mu2>2.5</mu2>
+    <kp>100000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>0.01</maxVel>
+  </gazebo>
 
   <!-- Gazebo DetachableJoint eklentisi (yalnizca 6-DoF pick_place position modunda) -->
   <xacro:if value="${dof >= 6}">
