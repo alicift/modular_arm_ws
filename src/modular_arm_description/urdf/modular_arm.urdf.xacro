@@ -4,10 +4,12 @@
   <xacro:arg name="payload" default="0.0"/>
   <xacro:arg name="controllers_file" default=""/>
   <xacro:arg name="enable_detach" default="false"/>
+  <xacro:arg name="robot_ns" default=""/>
   <link name="world"/>
   <joint name="world_fixed" type="fixed"><parent link="world"/><child link="base_link"/></joint>
   <xacro:property name="dof" value="$(arg dof)"/>
   <xacro:property name="payload" value="$(arg payload)"/>
+  <xacro:property name="robot_ns" value="$(arg robot_ns)"/>
 
   <!-- Endustriyel renk paleti -->
   <material name="anthracite"><color rgba="0.14 0.16 0.19 1"/></material>

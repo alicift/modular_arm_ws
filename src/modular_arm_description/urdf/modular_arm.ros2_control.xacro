@@ -40,6 +40,12 @@
     <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
       <parameters>$(arg controllers_file)</parameters>
       <position_proportional_gain>$(arg gain)</position_proportional_gain>
+      <xacro:if value="${robot_ns != ''}">
+        <ros>
+          <namespace>/${robot_ns}</namespace>
+        </ros>
+        <robot_param_node>/${robot_ns}/robot_state_publisher</robot_param_node>
+      </xacro:if>
     </plugin>
   </gazebo>
 </robot>
