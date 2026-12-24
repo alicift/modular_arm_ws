@@ -84,7 +84,7 @@
     </model>
 
     <!-- Right arm pedleri: kaynak (0.30, +0.18), hedef (0.30, +0.46) -->
-    <model name="pad_R_src">
+    <model name="pad_R_dst">
       <static>true</static>
       <pose>0.30 0.18 0.2515 0 0 0</pose>
       <link name="link">
@@ -95,7 +95,7 @@
       </link>
     </model>
 
-    <model name="pad_R_dst">
+    <model name="pad_R_src">
       <static>true</static>
       <pose>0.30 0.46 0.2515 0 0 0</pose>
       <link name="link">

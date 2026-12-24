@@ -26,9 +26,19 @@ ARM_ORIGINS = {
     'right_arm': (0.0,  0.30, 0.0),
 }
 
-DEFAULT_DSTS = {
-    'left_arm':  (0.30, -0.18),  # pad_L_dst
-    'right_arm': (0.30,  0.18),  # pad_R_src
+WORLD_DSTS = {
+    'mirror': {
+        'left_arm':  (0.30, -0.18),  # pad_L_dst
+        'right_arm': (0.30,  0.18),  # pad_R_dst
+    },
+    'dual_arm': {
+        'left_arm':  (0.30, -0.18),
+        'right_arm': (0.30,  0.46),
+    },
+}
+DEFAULT_MODELS = {
+    'left_arm':  'box_L',
+    'right_arm': 'box_R',
 }
 
 L_BASE, L2, L3, L_EE = 0.300, 0.300, 0.250, 0.312
@@ -95,6 +105,7 @@ class ClosedLoopPickPlace(Node):
         self.base_grip = args.grip
         self.grip_max = args.grip_max
         self.z_offset = args.z_offset
+        self.tol_mm = args.tol_mm
         self.watch = args.watch
         self.max_retries = args.retries
         self.csv_path = Path(args.csv) if args.csv else (
@@ -411,15 +422,17 @@ class ClosedLoopPickPlace(Node):
 
             p_end = self.wait_for_settled_box()
             err_mm = math.hypot(p_end[0] - self.dst_x, p_end[1] - self.dst_y) * 1000.0
+            is_ok = 1 if err_mm <= self.tol_mm else 0
+            status_str = 'BASARILI' if is_ok else f'TOLERANS DISI (>{self.tol_mm:.1f} mm)'
             self.get_logger().info(
-                f'\n=== SONUC (BASARILI, {attempt} deneme | z_off={cur_z_offset*1000:.0f} mm | grip={cur_grip:.4f}) ===\n'
+                f'\n=== SONUC ({status_str}, {attempt} deneme | z_off={cur_z_offset*1000:.0f} mm | grip={cur_grip:.4f}) ===\n'
                 f'  Kalkis yuksekligi : {lift_rise_mm:.1f} mm\n'
                 f'  Maks dikey kayma  : {max_slip_mm:.1f} mm\n'
                 f'  Son konum         : ({p_end[0]:.3f}, {p_end[1]:.3f}, {p_end[2]:.3f})\n'
-                f'  Hedef sapmasi     : {err_mm:.1f} mm\n'
+                f'  Hedef sapmasi     : {err_mm:.1f} mm (esik={self.tol_mm:.1f} mm)\n'
             )
             self.append_csv([
-                round(time.time(), 2), self.arm_ns, self.model, 1, attempt,
+                round(time.time(), 2), self.arm_ns, self.model, is_ok, attempt,
                 round(p_pick[0], 4), round(p_pick[1], 4), round(math.degrees(p_pick[3]), 2),
                 round(lift_rise_mm, 2), round(max_slip_mm, 2),
                 round(self.dst_x, 4), round(self.dst_y, 4),
@@ -453,8 +466,10 @@ class ClosedLoopPickPlace(Node):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--world', choices=['mirror', 'dual_arm'], default='mirror')
     parser.add_argument('--arm', choices=['left_arm', 'right_arm'], default='left_arm')
-    parser.add_argument('--model', type=str, default='box_L')
+    parser.add_argument('--model', type=str, default='')
+    parser.add_argument('--tol-mm', type=float, default=12.0)
     parser.add_argument('--pose-source', choices=['gz', 'ros'], default='gz')
     parser.add_argument('--pose-topic', type=str, default='/world/dual_arm_world/dynamic_pose/info')
     parser.add_argument('--dst-x', type=float, default=None)
@@ -467,7 +482,9 @@ def main():
     parser.add_argument('--csv', type=str, default='')
     args = parser.parse_args()
 
-    dx, dy = DEFAULT_DSTS[args.arm]
+    if not args.model:
+        args.model = DEFAULT_MODELS[args.arm]
+    dx, dy = WORLD_DSTS[args.world][args.arm]
     if args.dst_x is None:
         args.dst_x = dx
     if args.dst_y is None:
