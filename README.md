@@ -1,33 +1,49 @@
-# Modular Robotic Manipulator System (ROS 2 Jazzy & Gazebo Harmonic)
+# Modular Robotic Manipulator System — Dual-Arm 6-DoF & Closed-Loop Control
 
-Design, development, and control of a parametric modular robotic manipulator supporting **4-DoF** and **6-DoF** configurations from a single Xacro/URDF codebase, validated in **Gazebo Harmonic** with `ros2_control`.
+**Design, Development, and Control of a Modular Robotic Manipulator System**
+ROS 2 Jazzy ve Gazebo Harmonic (`gz-sim 8`) üzerinde geliştirilen; bağımsız namespace'li çift 6-DoF kol, eklem uzayında ayna (mirror) **leader–follower** kontrolü ve `gz.transport13` tabanlı **kapalı çevrim (closed-loop) pick-and-place** simülasyon ortamı.
 
-## Key Features
-- **Modular Xacro/URDF:** Switch between `dof:=4` and `dof:=6`, configure end-effector `payload` (0.0-1.5 kg), and toggle control modes (`position` vs. `effort`/PID) via launch arguments.
-- **Kinematics:** Analytical 6-DoF FK verified against TF2 (`0.000000 mm` max error) and Damped Least-Squares IK achieving **50/50 (100%)** convergence.
-- **Control & Benchmarking:** Automated tracking error, RTF, and peak joint torque analysis under kinematic and dynamic interfaces.
+## Öne Çıkan Özellikler
 
-## Benchmark Summary
-| Metric | Result | Target |
-|---|---|---|
-| 6-DoF FK - TF2 Max Error | `0.000000 mm` | `< 0.1 mm` |
-| 6-DoF DLS-IK Convergence (N=50) | `50/50 (100.0%)` | `>= 98%` |
-| 4-DoF vs 6-DoF Mean RMSE (N=10) | `0.000031 / 0.000028 rad` | `< 0.015 rad` |
-| Real-Time Factor (RTF) | `0.999 +/- 0.000` | `>= 0.90` |
-| Control Loop Stability (>15 ms gaps) | `0` (~100 Hz) | `0` |
+- **Dual-Arm Namespaced Mimari:** `/left_arm` ve `/right_arm` altında ayrı `controller_manager`, `joint_trajectory_controller`, `joint_state_broadcaster` ve TF ön ekleri.
+- **Mirror Leader–Follower:** `follower_node.py`, `/left_arm/joint_states` açılarını `~22.7–25 Hz` aralığında düşük geçiren filtre (`alpha=0.85`) ve ayna dönüşümüyle (`q1 -> -q1`, `q5 -> -q5`, parmak takası) `/right_arm`'a yansıtır.
+- **Doğrudan Gazebo Pose (`gz.transport13`):** Nesne pozisyonları `/world/dual_arm_world/dynamic_pose/info` üzerinden okunur.
+- **Sim-Time (`/clock`) Senkronizasyonu:** `RTF ≈ 0.5` altında yörüngelerin erken kesilmesini önler.
+- **3 Durumlu Akıllı Retry (`JAM`/`MISS`/`SLIP`):** `FINGER_OPEN = 0.003 m` alt sınırı ile `lower=0.0` + `q5 != 0` kilitlenmesini önler; temas kaymasında `grip` artırır.
+- **Tolerans Tabanlı Başarı:** `closed_loop_pick_place.py`, CSV'deki `success` bayrağını `--tol-mm` (varsayılan `12.0 mm`) eşiğine göre belirler.
 
-## Dynamic Payload Test (Effort / PID Mode)
-- `shoulder_pitch_joint`: RMSE `0.02985 -> 0.05980 rad`, peak torque `12.27 -> 16.30 Nm` (+32.8%)
-- `elbow_pitch_joint`: RMSE `+37.6%`, peak torque `4.35 -> 6.65 Nm` (+52.9%)
-- `wrist_pitch_joint`: RMSE `+38.7%`, peak torque `1.19 -> 3.83 Nm` (3.2x)
+## Kurulum ve Çalıştırma
 
-## Generated Figures
-- `data/ik_benchmark_comparison.png`
-- `data/benchmark_4v6_comparison.png`
-- `data/effort_payload_comparison.png`
-- `data/workspace_4v6_3d.png`
-- `data/quintic_path_3d.png`
+```bash
+cd ~/modular_arm_ws && colcon build --symlink-install
+source /opt/ros/jazzy/setup.bash && source ~/modular_arm_ws/install/setup.bash
 
-## Quick Start
-`colcon build --packages-select modular_arm_description && source install/setup.bash`
-`ros2 launch modular_arm_description gazebo.launch.py dof:=6 gain:=1.0 payload:=1.5 ctrl_mode:=position headless:=false`
+# Terminal 1: Mirror simülasyonu
+ros2 launch modular_arm_description dual_arm.launch.py world:=mirror
+
+# Terminal 2: Mirror Follower
+python3 ~/modular_arm_ws/data/follower_node.py --mode mirror --grip-mode boost --eval-model box_R --csv ~/modular_arm_ws/data/cl_leader_follower_mirror.csv
+
+# Terminal 3: Closed-Loop Leader
+python3 ~/modular_arm_ws/data/closed_loop_pick_place.py --world mirror --arm left_arm
+### 2) Sonuç tablosunu ve kapanışı ekle (`>>`):
+
+```bash
+cat << 'EOF' >> ~/modular_arm_ws/README.md
+
+## Doğrulanmış Performans Sonuçları
+
+| Eklem / Metrik | Önceki (`leader_follower_mirror.csv`) | Güncel (`cl_leader_follower_mirror.csv`) | Değişim |
+| :--- | :---: | :---: | :---: |
+| `shoulder_yaw_joint` RMSE | `3.21°` | **`1.28°`** (`0.0223 rad`) | **-60%** |
+| `shoulder_pitch_joint` RMSE | `2.44°` | **`1.08°`** (`0.0188 rad`) | **-56%** |
+| `elbow_pitch_joint` RMSE | `5.22°` | **`2.99°`** (`0.0522 rad`) | **-43%** |
+| `wrist_pitch_joint` RMSE | `12.84°` | **`6.70°`** (`0.1170 rad`) | **-48%** |
+| `wrist_roll_joint` RMSE | `3.21°` | **`1.28°`** (`0.0223 rad`) | **-60%** |
+| `box_R` Kalkış Yüksekliği | `~52.7 mm` | **`85.5 mm`** (`0.277 -> 0.363 m`) | Tam kalkış |
+| `box_R` Hedef Sapması | `~21–23 mm` | **`0.5 mm`** (`0.300, 0.181`) | **~44× iyileşme** |
+
+## Sonraki Adımlar
+
+- Parmak eklemlerinin `effort_controllers/JointGroupEffortController` ile doğrudan kuvvet kontrolüne geçirilmesi.
+- İki kolun aynı geniş nesneyi birlikte kavrayıp taşıdığı **cooperative manipulation** aşaması.
