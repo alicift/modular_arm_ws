@@ -3,6 +3,7 @@
   <xacro:arg name="dof" default="4"/>
   <xacro:arg name="payload" default="0.0"/>
   <xacro:arg name="controllers_file" default=""/>
+  <xacro:arg name="enable_detach" default="false"/>
   <link name="world"/>
   <joint name="world_fixed" type="fixed"><parent link="world"/><child link="base_link"/></joint>
   <xacro:property name="dof" value="$(arg dof)"/>
@@ -193,17 +194,21 @@
     <dynamics damping="0.2" friction="0.1"/>
   </joint>
 
-  <!-- Gazebo DetachableJoint eklentisi (A kutusunu tutma / birakma) -->
-  <gazebo>
-    <plugin filename="gz-sim-detachable-joint-system"
-            name="gz::sim::systems::DetachableJoint">
-      <parent_link>wrist_yaw_link</parent_link>
-      <child_model>box_A</child_model>
-      <child_link>link</child_link>
-      <attach_topic>/gripper/attach</attach_topic>
-      <detach_topic>/gripper/detach</detach_topic>
-    </plugin>
-  </gazebo>
+  <!-- Gazebo DetachableJoint eklentisi (yalnizca 6-DoF pick_place position modunda) -->
+  <xacro:if value="${dof >= 6}">
+    <xacro:if value="$(arg enable_detach)">
+      <gazebo>
+        <plugin filename="gz-sim-detachable-joint-system"
+                name="gz::sim::systems::DetachableJoint">
+          <parent_link>wrist_yaw_link</parent_link>
+          <child_model>box_A</child_model>
+          <child_link>link</child_link>
+          <attach_topic>/gripper/attach</attach_topic>
+          <detach_topic>/gripper/detach</detach_topic>
+        </plugin>
+      </gazebo>
+    </xacro:if>
+  </xacro:if>
 
   <!-- Opsiyonel uc yuk (payload > 0 kg) -->
   <xacro:if value="${payload > 0.0}">

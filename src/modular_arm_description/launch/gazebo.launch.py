@@ -19,7 +19,9 @@ def launch_setup(context):
 
     pkg = get_package_share_directory('modular_arm_description')
     if world_arg == 'pick_place':
-        world_path = '/home/alicift/modular_arm_ws/src/modular_arm_description/worlds/pick_place_world.sdf'
+        world_path = os.path.join(pkg, 'worlds', 'pick_place_world.sdf')
+        if not os.path.isfile(world_path):
+            raise FileNotFoundError(f'World file not found: {world_path}')
     else:
         world_path = 'empty.sdf'
 
@@ -28,10 +30,20 @@ def launch_setup(context):
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
     ctrl_name = f'controllers_{dof}dof_effort.yaml' if ctrl_mode == 'effort' else f'controllers_{dof}dof.yaml'
     ctrl = os.path.join(pkg, 'config', ctrl_name)
+    if not os.path.isfile(ctrl):
+        raise FileNotFoundError(
+            f'Controller config not found for dof={dof}, ctrl_mode={ctrl_mode}: {ctrl}'
+        )
+    enable_detach = (
+        'true'
+        if (int(dof) >= 6 and world_arg == 'pick_place' and ctrl_mode == 'position')
+        else 'false'
+    )
     robot_description = ParameterValue(
         Command([FindExecutable(name='xacro'), ' ', xacro_file,
                  ' dof:=', dof, ' gain:=', gain, ' payload:=', payload,
-                 ' ctrl_mode:=', ctrl_mode, ' controllers_file:=', ctrl]), value_type=str)
+                 ' ctrl_mode:=', ctrl_mode, ' controllers_file:=', ctrl,
+                 ' enable_detach:=', enable_detach]), value_type=str)
 
     gz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
