@@ -23,6 +23,17 @@
     <xacro:arm_joint_if name="wrist_pitch"/>
     <xacro:if value="${dof >= 5}"><xacro:arm_joint_if name="wrist_roll"/></xacro:if>
     <xacro:if value="${dof >= 6}"><xacro:arm_joint_if name="wrist_yaw"/></xacro:if>
+    <!-- Parmak eklemleri (her zaman position modunda) -->
+    <joint name="left_finger_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="right_finger_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
   </ros2_control>
 
   <gazebo>

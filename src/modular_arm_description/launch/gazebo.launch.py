@@ -14,10 +14,17 @@ def launch_setup(context):
     gain = LaunchConfiguration('gain').perform(context)
     payload = LaunchConfiguration('payload').perform(context)
     ctrl_mode = LaunchConfiguration('ctrl_mode').perform(context)
+    world_arg = LaunchConfiguration('world').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
-    gz_args = '-r -s empty.sdf' if headless else '-r empty.sdf'
 
     pkg = get_package_share_directory('modular_arm_description')
+    if world_arg == 'pick_place':
+        world_path = '/home/alicift/modular_arm_ws/src/modular_arm_description/worlds/pick_place_world.sdf'
+    else:
+        world_path = 'empty.sdf'
+
+    gz_args = f'-r -s {world_path}' if headless else f'-r {world_path}'
+
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
     ctrl_name = f'controllers_{dof}dof_effort.yaml' if ctrl_mode == 'effort' else f'controllers_{dof}dof.yaml'
     ctrl = os.path.join(pkg, 'config', ctrl_name)
@@ -54,10 +61,11 @@ def launch_setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('dof', default_value='4'),
+        DeclareLaunchArgument('dof', default_value='6'),
         DeclareLaunchArgument('gain', default_value='1.0'),
         DeclareLaunchArgument('payload', default_value='0.0'),
         DeclareLaunchArgument('ctrl_mode', default_value='position'),
-        DeclareLaunchArgument('headless', default_value='true'),
+        DeclareLaunchArgument('world', default_value='pick_place'),
+        DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

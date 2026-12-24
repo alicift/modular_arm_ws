@@ -108,45 +108,102 @@
     <xacro:arm_module name="wrist_yaw" parent="wrist_roll_link" origin_xyz="0 0 0.08" axis="1 0 0" length="0.06" radius="0.025" mass="0.2" cap_rpy="0 ${pi/2} 0"/>
   </xacro:if>
 
-  <!-- 2 Parmakli Paralel Gripper (sadece gorsel, hafif ve sabit) -->
+  <!-- 2 Parmakli Prismatic Gripper (ac-kapa + DetachableJoint destegi) -->
   <xacro:property name="ee_parent" value="${'wrist_yaw_link' if dof >= 6 else 'wrist_pitch_link'}"/>
   <xacro:property name="ee_offset" value="${0.06 if dof >= 6 else 0.10}"/>
-  <link name="gripper_visual_link">
-    <!-- Flans plakasi -->
+  <link name="gripper_base_link">
     <visual>
       <origin xyz="0 0 0.012" rpy="0 0 0"/>
-      <geometry><box size="0.045 0.095 0.024"/></geometry>
+      <geometry><box size="0.045 0.130 0.024"/></geometry>
       <material name="anthracite"/>
     </visual>
-    <!-- Sol parmak -->
-    <visual>
-      <origin xyz="0 0.036 0.052" rpy="0 0 0"/>
-      <geometry><box size="0.018 0.014 0.065"/></geometry>
-      <material name="silver"/>
-    </visual>
-    <!-- Sag parmak -->
-    <visual>
-      <origin xyz="0 -0.036 0.052" rpy="0 0 0"/>
-      <geometry><box size="0.018 0.014 0.065"/></geometry>
-      <material name="silver"/>
-    </visual>
-    <!-- Sol/Sag parmak ucu pedleri -->
-    <visual>
-      <origin xyz="0 0.027 0.072" rpy="0 0 0"/>
-      <geometry><box size="0.016 0.005 0.024"/></geometry>
-      <material name="orange"/>
-    </visual>
-    <visual>
-      <origin xyz="0 -0.027 0.072" rpy="0 0 0"/>
-      <geometry><box size="0.016 0.005 0.024"/></geometry>
-      <material name="orange"/>
-    </visual>
+    <collision>
+      <origin xyz="0 0 0.012" rpy="0 0 0"/>
+      <geometry><box size="0.045 0.130 0.024"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.05"/>
+      <origin xyz="0 0 0.012"/>
+      <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
   </link>
-  <joint name="gripper_visual_fixed" type="fixed">
+  <joint name="gripper_base_fixed" type="fixed">
     <parent link="${ee_parent}"/>
-    <child link="gripper_visual_link"/>
+    <child link="gripper_base_link"/>
     <origin xyz="0 0 ${ee_offset}" rpy="0 0 0"/>
   </joint>
+
+  <link name="left_finger_link">
+    <visual>
+      <origin xyz="0 0 0.032" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+      <material name="silver"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.008 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.032" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.02"/>
+      <origin xyz="0 0 0.032"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+  </link>
+  <joint name="left_finger_joint" type="prismatic">
+    <parent link="gripper_base_link"/>
+    <child link="left_finger_link"/>
+    <origin xyz="0 0.055 0.020" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="0.0" upper="0.025" effort="20" velocity="0.2"/>
+    <dynamics damping="0.2" friction="0.1"/>
+  </joint>
+
+  <link name="right_finger_link">
+    <visual>
+      <origin xyz="0 0 0.032" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+      <material name="silver"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.008 0.052" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.005 0.024"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.032" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.014 0.065"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.02"/>
+      <origin xyz="0 0 0.032"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+    </inertial>
+  </link>
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="gripper_base_link"/>
+    <child link="right_finger_link"/>
+    <origin xyz="0 -0.055 0.020" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0.0" upper="0.025" effort="20" velocity="0.2"/>
+    <dynamics damping="0.2" friction="0.1"/>
+  </joint>
+
+  <!-- Gazebo DetachableJoint eklentisi (A kutusunu tutma / birakma) -->
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system"
+            name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_yaw_link</parent_link>
+      <child_model>box_A</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/gripper/attach</attach_topic>
+      <detach_topic>/gripper/detach</detach_topic>
+    </plugin>
+  </gazebo>
 
   <!-- Opsiyonel uc yuk (payload > 0 kg) -->
   <xacro:if value="${payload > 0.0}">

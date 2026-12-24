@@ -9,6 +9,14 @@ controller_manager:
 
 joint_trajectory_controller:
   ros__parameters:
-    joints: [shoulder_yaw_joint, shoulder_pitch_joint, elbow_pitch_joint, wrist_pitch_joint, wrist_roll_joint, wrist_yaw_joint]
+    joints:
+      - shoulder_yaw_joint
+      - shoulder_pitch_joint
+      - elbow_pitch_joint
+      - wrist_pitch_joint
+      - wrist_roll_joint
+      - wrist_yaw_joint
+      - left_finger_joint
+      - right_finger_joint
     command_interfaces: [position]
     state_interfaces: [position, velocity]
