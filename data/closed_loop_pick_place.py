@@ -438,7 +438,12 @@ class ClosedLoopPickPlace(Node):
                 round(self.dst_x, 4), round(self.dst_y, 4),
                 round(p_end[0], 4), round(p_end[1], 4), round(err_mm, 2),
             ])
-            return True
+            if is_ok:
+                return True
+            if attempt < self.max_retries:
+                self.get_logger().warning(f'   [RETRY_PLACE] {err_mm:.1f} > {self.tol_mm:.1f} mm')
+                continue
+            return False
 
         self.get_logger().error(f'{self.max_retries} deneme sonunda basarili yerlestirme olmadi.')
         return False
