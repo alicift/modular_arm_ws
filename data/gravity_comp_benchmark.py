@@ -23,8 +23,11 @@ L5 = 0.08
 L6 = 0.06
 G = 9.81
 
-# Yaklasik link kutleleri (kg) - payload eklenince uctaki kutle artar
-MASSES = np.array([1.2, 1.5, 1.0, 0.5, 0.3, 0.2])
+# Link kutleleri (URDF ile birebir, kg)
+MASSES = np.array([1.5, 1.2, 0.9, 0.4, 0.3, 0.2])
+M_GRIP = 0.09       # gripper_base (0.05) + 2 parmak (2 x 0.02)
+Z_GRIP_COM = 0.0898 # wrist_yaw_link orijininden birlesik gripper COM (m)
+Z_PAYLOAD = L6 + 0.04  # URDF: ee_offset (0.06) + 0.04 = 0.10 m
 
 def Tz(d):
     T = np.eye(4); T[2, 3] = d; return T
@@ -44,11 +47,13 @@ def potential_energy(q, payload=1.5):
     T3 = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3/2)
     T4 = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3) @ Ry(q[3]) @ Tz(L4/2)
     T5 = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3) @ Ry(q[3]) @ Tz(L4) @ Rz(q[4]) @ Tz(L5/2)
-    T6 = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3) @ Ry(q[3]) @ Tz(L4) @ Rz(q[4]) @ Tz(L5) @ Rx(q[5]) @ Tz(L6/2)
-    T_ee = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3) @ Ry(q[3]) @ Tz(L4) @ Rz(q[4]) @ Tz(L5) @ Rx(q[5]) @ Tz(L6)
+    T_w6 = Tz(L_BASE) @ Rz(q[0]) @ Tz(L1) @ Ry(q[1]) @ Tz(L2) @ Ry(q[2]) @ Tz(L3) @ Ry(q[3]) @ Tz(L4) @ Rz(q[4]) @ Tz(L5) @ Rx(q[5])
+    T6 = T_w6 @ Tz(L6/2)
+    T_grip = T_w6 @ Tz(Z_GRIP_COM)
+    T_pay = T_w6 @ Tz(Z_PAYLOAD)
 
     zs = np.array([T1[2, 3], T2[2, 3], T3[2, 3], T4[2, 3], T5[2, 3], T6[2, 3]])
-    return float(np.sum(MASSES * G * zs) + payload * G * T_ee[2, 3])
+    return float(np.sum(MASSES * G * zs) + M_GRIP * G * T_grip[2, 3] + payload * G * T_pay[2, 3])
 
 def gravity_torque(q, payload=1.5):
     """Analitik/hassas sayisal gradyan: tau_g = dV/dq."""
