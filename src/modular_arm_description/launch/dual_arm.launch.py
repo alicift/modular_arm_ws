@@ -91,9 +91,11 @@ def build_arm_actions(pkg, xacro_file, ctrl_file, ns, x, y, z, yaw):
 
 def launch_setup(context):
     headless = LaunchConfiguration('headless').perform(context).lower() in ('true', '1', 'yes')
+    world_arg = LaunchConfiguration('world').perform(context)
 
     pkg = get_package_share_directory('modular_arm_description')
-    world_path = os.path.join(pkg, 'worlds', 'dual_arm_world.sdf')
+    world_file = 'dual_arm_mirror_world.sdf' if world_arg == 'mirror' else 'dual_arm_world.sdf'
+    world_path = os.path.join(pkg, 'worlds', world_file)
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
     ctrl_file = os.path.join(pkg, 'config', 'controllers_dual_6dof.yaml')
 
@@ -137,5 +139,6 @@ def launch_setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('world', default_value='dual_arm'),
         OpaqueFunction(function=launch_setup),
     ])
