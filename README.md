@@ -69,6 +69,8 @@ python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 - **Uncompensated:** `6/8` pass (`yaw±3°` triggered safe `JAM` abort before lift)
 - **With `--use-box-yaw` (full trajectory propagation):** `2/2` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)
 
+Note: the 8 uncompensated rows were logged prior to `c0078f5` (max passing `carry_sag_mm` = 0.24 mm, well below the 10.0 mm gate added in `c0078f5`), while the 2 `*_comp` rows were re-run on `c0078f5`.
+
 | Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `nominal` | `OK/OK` | 70.08 | 0.07 | 0.02 | 0.16 | 1 |

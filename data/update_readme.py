@@ -88,7 +88,7 @@ def build(pfx):
         "\n### 4. Cooperative Robustness Sweep (`coop_robustness.csv`)\n\n"
         f"- **Uncompensated:** `{rob_un_ok}/{len(rob_un)}` pass (`yaw±3°` triggered safe `JAM` abort before lift)\n"
         f"- **With `--use-box-yaw` (full trajectory propagation):** `{rob_co_ok}/{len(rob_co)}` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)\n\n"
-        "| Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |\n"
+        "Note: the 8 uncompensated rows were logged prior to `c0078f5` (max passing `carry_sag_mm` = 0.24 mm, well below the 10.0 mm gate added in `c0078f5`), while the 2 `*_comp` rows were re-run on `c0078f5`.\n\n| Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |\n"
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
         + "\n".join(rob_tbl) + "\n"
         "\n## Future Work\n\n- Migrate finger joints to `effort_controllers/JointGroupEffortController` and add contact sensors.\n"
