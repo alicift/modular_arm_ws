@@ -98,13 +98,15 @@ class CoopNode(Node):
         self.get_logger().info(f'[{tag}] dur={dur:.1f}s f={f:.4f}')
         self.wait_sim(dur + wait)
 
-    def send_cart_line(self, tag, p0, p1, hs, f, dur, steps=10, wait=0.4):
-        gy, wl, wr, ts = self.args.grip_yaw, [], [], []
+    def send_cart_line(self, tag, p0, p1, hs, f, dur, steps=10, wait=0.4, box_yaw_rad=0.0, grip_yaw_deg=None):
+        gy = self.args.grip_yaw if grip_yaw_deg is None else grip_yaw_deg
+        dx_s, dy_s = -hs * math.sin(box_yaw_rad), hs * math.cos(box_yaw_rad)
+        wl, wr, ts = [], [], []
         for i in range(1, steps + 1):
             a = i / steps
             x, y, z = (p0[k] + (p1[k] - p0[k]) * a for k in range(3))
-            wl.append((solve_ik(BASE_L, x, y - hs, z, gy), f))
-            wr.append((solve_ik(BASE_R, x, y + hs, z, gy), f))
+            wl.append((solve_ik(BASE_L, x - dx_s, y - dy_s, z, gy), f))
+            wr.append((solve_ik(BASE_R, x + dx_s, y + dy_s, z, gy), f))
             ts.append(dur * a)
         self.pub_l.publish(self._mk_traj(wl, ts)); self.pub_r.publish(self._mk_traj(wr, ts))
         self.get_logger().info(f'[{tag}] {steps} nokta | dur={dur:.1f}s')
@@ -147,19 +149,19 @@ class CoopNode(Node):
                 self.max_z = self.max_lift_z = z_rest
                 self.lift_sag_mm = self.max_roll = self.max_pitch = 0.0
                 self.min_cz, self.phase = 1e9, 'LIFT'
-            self.send_cart_line('Lift', (bx, by, zg), (bx, by, zl), hs, a.grip, 2.2, 6, 0.5)
+            self.send_cart_line('Lift', (bx, by, zg), (bx, by, zl), hs, a.grip, 2.2, 6, 0.5, box_yaw_rad=yaw0, grip_yaw_deg=gy)
             with self._lock: self.min_cz = self.max_cz = self.box[2]; self.carry_sag_mm = 0.0; self.phase = 'CARRY'
-            self.send_cart_line('Carry', (bx, by, zl), (a.dst_x, a.dst_y, zl), hs, a.grip, 3.6, 10, 0.6)
+            self.send_cart_line('Carry', (bx, by, zl), (a.dst_x, a.dst_y, zl), hs, a.grip, 3.6, 10, 0.6, box_yaw_rad=yaw0, grip_yaw_deg=gy)
             with self._lock:
                 self.phase = 'IDLE'
                 lift_mm = (self.max_z - z_rest) * 1000.0
                 lift_sag_mm, carry_sag_mm, min_cz, max_cz, max_r, max_p = self.lift_sag_mm, self.carry_sag_mm, self.min_cz, self.max_cz, self.max_roll, self.max_pitch
             drop_l = 1 if lift_sag_mm > a.lift_sag_tol else 0
             drop_c = 1 if min_cz < (z_rest + 0.025) else 0
-            self.send_cart_line('Lower', (a.dst_x, a.dst_y, zl), (a.dst_x, a.dst_y, zg), hs, a.grip, 2.2, 6, 0.5)
+            self.send_cart_line('Lower', (a.dst_x, a.dst_y, zl), (a.dst_x, a.dst_y, zg), hs, a.grip, 2.2, 6, 0.5, box_yaw_rad=yaw0, grip_yaw_deg=gy)
         tx, ty = (a.dst_x, a.dst_y) if do_move else (bx, by)
-        self.send_pair('Release', solve_ik(BASE_L, tx, ty-hs, zg, gy), solve_ik(BASE_R, tx, ty+hs, zg, gy), FINGER_OPEN, 1.2, 0.6)
-        self.send_cart_line('Retract_Up', (tx, ty, zg), (tx, ty, za), hs, FINGER_OPEN, 1.8, 5, 0.4)
+        self.send_pair('Release', solve_ik(BASE_L, tx-dx_s, ty-dy_s, zg, gy), solve_ik(BASE_R, tx+dx_s, ty+dy_s, zg, gy), FINGER_OPEN, 1.2, 0.6)
+        self.send_cart_line('Retract_Up', (tx, ty, zg), (tx, ty, za), hs, FINGER_OPEN, 1.8, 5, 0.4, box_yaw_rad=yaw0, grip_yaw_deg=gy)
         self.send_pair('Retract_Home', H, H, FINGER_OPEN, 2.2, 0.8)
         be = self.get_box()
         err_mm = math.hypot(be[0]-a.dst_x, be[1]-a.dst_y)*1000.0
@@ -167,7 +169,7 @@ class CoopNode(Node):
         end_tilt = max(abs(be[3]), abs(be[4]))
         yaw_err = abs(math.degrees(wrap_pi(math.radians(be[5]-b0[5]))))
         dropped = 1 if (drop_l or drop_c) else 0
-        ok = 1 if (grasp_ok and lift_mm>=45.0 and not dropped and max_r<=a.max_tilt and max_p<=a.max_tilt and err_mm<=a.tol_mm and z_err_mm<=a.z_tol_mm and end_tilt<=a.end_tilt_tol and yaw_err<=a.yaw_tol_deg) else 0
+        ok = 1 if (grasp_ok and lift_mm>=45.0 and not dropped and carry_sag_mm<=a.carry_sag_tol and max_r<=a.max_tilt and max_p<=a.max_tilt and err_mm<=a.tol_mm and z_err_mm<=a.z_tol_mm and end_tilt<=a.end_tilt_tol and yaw_err<=a.yaw_tol_deg) else 0
         print(f'\n=== COOP v2 ({"BASARILI" if ok else "BASARISIZ"}) ===\n  Grasp: ok={grasp_ok} (L={l_st},R={r_st}) | Kalkis: {lift_mm:.1f}mm | LiftSag: {lift_sag_mm:.1f}mm | CarrySag: {carry_sag_mm:.1f}mm | Drop: {dropped} (L={drop_l},C={drop_c})\n  MaxTilt: r={max_r:.2f} p={max_p:.2f} deg | End: z_err={z_err_mm:.2f}mm tilt={end_tilt:.2f} yaw_err={yaw_err:.2f} deg | XY err={err_mm:.2f}mm')
         cp = Path(a.csv).expanduser()
         hdr = not cp.exists()
@@ -178,7 +180,7 @@ class CoopNode(Node):
 
 def main():
     p = argparse.ArgumentParser()
-    for k,t,v in [('--model',str,'shared_box'),('--pose-topic',str,'/world/dual_arm_world/dynamic_pose/info'),('--dst-x',float,0.35),('--dst-y',float,0.0),('--half-span',float,0.22),('--z-off',float,0.012),('--lift',float,0.070),('--grip',float,0.0235),('--grip-yaw',float,90.0),('--tol-mm',float,12.0),('--z-tol-mm',float,5.0),('--max-tilt',float,8.0),('--end-tilt-tol',float,5.0),('--yaw-tol-deg',float,10.0),('--lift-sag-tol',float,10.0),('--grasp-min',float,0.006),('--grasp-max',float,0.0205),('--grasp-asym',float,0.008)]:
+    for k,t,v in [('--model',str,'shared_box'),('--pose-topic',str,'/world/dual_arm_world/dynamic_pose/info'),('--dst-x',float,0.35),('--dst-y',float,0.0),('--half-span',float,0.22),('--z-off',float,0.012),('--lift',float,0.070),('--grip',float,0.0235),('--grip-yaw',float,90.0),('--tol-mm',float,12.0),('--z-tol-mm',float,5.0),('--max-tilt',float,8.0),('--end-tilt-tol',float,5.0),('--yaw-tol-deg',float,10.0),('--lift-sag-tol',float,10.0),('--carry-sag-tol',float,10.0),('--grasp-min',float,0.006),('--grasp-max',float,0.0205),('--grasp-asym',float,0.008)]:
         p.add_argument(k, type=t, default=v)
     p.add_argument('--ignore-grasp-check', action='store_true')
     p.add_argument('--use-box-yaw', action='store_true')

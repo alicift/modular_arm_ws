@@ -10,7 +10,7 @@ ROS 2 Jazzy & Gazebo Harmonic (`gz-sim 8`): namespaced dual 6-DoF arms, mirror l
 | Dual-arm namespaced infra | Implemented | Independent `/left_arm` & `/right_arm` controllers & TF prefixes |
 | Mirror leader-follower | Logged | Joint-space mirroring (`q1 -> -q1`, `q5 -> -q5`, swapped fingers) |
 | Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tol |
-| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy (indirect, non-contact), lift/carry drop & tilt checks |
+| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state-based grasp verification (indirect proxy, non-contact), lift/carry drop, carry_sag_tol & tilt checks |
 | Force/impedance, contact sensors & hardware | Future work | Position-controlled fingers; simulation-only |
 
 ## Quick Start
@@ -67,7 +67,7 @@ python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 ### 4. Cooperative Robustness Sweep (`coop_robustness.csv`)
 
 - **Uncompensated:** `6/8` pass (`yaw±3°` triggered safe `JAM` abort before lift)
-- **With `--use-box-yaw`:** `2/2` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)
+- **With `--use-box-yaw` (full trajectory propagation):** `2/2` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)
 
 | Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -79,8 +79,8 @@ python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 | `short_0.30` | `OK/OK` | 70.02 | 0.01 | 0.02 | 0.02 | 1 |
 | `far_0.38` | `OK/OK` | 70.26 | 0.24 | 0.02 | 2.05 | 1 |
 | `lat_y+0.04` | `OK/OK` | 70.1 | 0.09 | 0.02 | 0.08 | 1 |
-| `yaw3.0_comp` | `OK/OK` | 70.09 | 0.07 | 0.04 | 0.1 | 1 |
-| `yaw-3.0_comp` | `OK/OK` | 70.09 | 0.07 | 0.04 | 0.13 | 1 |
+| `yaw3.0_comp` | `OK/OK` | 70.09 | 0.08 | 0.02 | 0.11 | 1 |
+| `yaw-3.0_comp` | `OK/OK` | 70.09 | 0.08 | 0.02 | 0.03 | 1 |
 
 ## Future Work
 

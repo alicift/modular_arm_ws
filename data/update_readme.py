@@ -62,7 +62,7 @@ def build(pfx):
         "| Dual-arm namespaced infra | Implemented | Independent `/left_arm` & `/right_arm` controllers & TF prefixes |\n"
         "| Mirror leader-follower | Logged | Joint-space mirroring (`q1 -> -q1`, `q5 -> -q5`, swapped fingers) |\n"
         "| Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tol |\n"
-        "| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy (indirect, non-contact), lift/carry drop & tilt checks |\n"
+        "| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state-based grasp verification (indirect proxy, non-contact), lift/carry drop, carry_sag_tol & tilt checks |\n"
         "| Force/impedance, contact sensors & hardware | Future work | Position-controlled fingers; simulation-only |\n\n"
         f"## Quick Start\n\nRun mirror and coop as **separate simulation sessions** (stop the active launch with `Ctrl+C` before switching worlds).\n\n"
         f"### Session A — Mirror Leader-Follower & Closed-Loop\n{bt}bash\n"
@@ -87,7 +87,7 @@ def build(pfx):
         + img(pfx, 'coop_performance.png', 'Cooperative Transport Performance') +
         "\n### 4. Cooperative Robustness Sweep (`coop_robustness.csv`)\n\n"
         f"- **Uncompensated:** `{rob_un_ok}/{len(rob_un)}` pass (`yaw±3°` triggered safe `JAM` abort before lift)\n"
-        f"- **With `--use-box-yaw`:** `{rob_co_ok}/{len(rob_co)}` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)\n\n"
+        f"- **With `--use-box-yaw` (full trajectory propagation):** `{rob_co_ok}/{len(rob_co)}` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)\n\n"
         "| Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |\n"
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
         + "\n".join(rob_tbl) + "\n"
