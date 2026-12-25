@@ -44,31 +44,31 @@ def plot_closed_loop():
     fig.savefig(out, dpi=300, bbox_inches='tight'); plt.close(fig); print('Saved:', out)
 
 def plot_coop():
-    rows = load_rows('coop_metrics.csv')
-    errs = [float(r['place_err_mm']) for r in rows]
-    oks = [r['success'] == '1' for r in rows]
-    rolls = [float(r['max_roll_deg']) for r in rows]
-    lifts = [float(r['lift_rise_mm']) for r in rows]
-    lbls = ['R1\n(direct\nhome)' if not ok else f'R{i+1}\n(Retract\nUp)' for i, ok in enumerate(oks)]
-    cols = ['#dc2626' if not ok else '#16a34a' for ok in oks]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.6))
-    x = np.arange(len(rows))
-    b1 = ax1.bar(x, errs, color=cols, edgecolor='#1e293b', width=0.58)
+    v1 = load_rows('coop_metrics_v1.csv') if (D / 'coop_metrics_v1.csv').exists() else []
+    pre = [r for r in v1 if r['success'] == '0'][:1]
+    v2 = load_rows('coop_metrics.csv')
+    all_r = pre + v2
+    lbls = (['v1\npre-fix'] if pre else []) + [f'T{i+1}' for i in range(len(v2))]
+    errs = [float(r['place_err_mm']) for r in all_r]
+    cols = ['#dc2626' if r['success'] == '0' else '#16a34a' for r in all_r]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.6))
+    x = np.arange(len(all_r))
+    b1 = ax1.bar(x, errs, color=cols, edgecolor='#1e293b', width=0.62)
     ax1.axhline(12.0, color='#b91c1c', ls='--', lw=1.3, label='Tolerance (12.0 mm)')
     for b, e in zip(b1, errs):
-        ax1.text(b.get_x() + b.get_width() / 2, e + 1.8, f'{e:.2f}', ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-    ax1.set_xticks(x); ax1.set_xticklabels(lbls, fontsize=8.5)
-    ax1.set_ylabel('Placement Error (mm)'); ax1.set_title('Cooperative Transport Error (All Runs)')
-    ax1.set_ylim(0, max(errs) * 1.18); ax1.grid(axis='y', ls='--', alpha=0.4); ax1.legend(fontsize=8.5)
-    idx = [i for i, ok in enumerate(oks) if ok]
-    px = np.arange(len(idx))
-    pe, pr, pl = [errs[i] for i in idx], [rolls[i] for i in idx], [lifts[i] for i in idx]
-    b2 = ax2.bar(px, pe, color='#16a34a', edgecolor='#14532d', width=0.5)
-    for b, e, r, lf in zip(b2, pe, pr, pl):
-        ax2.text(b.get_x() + b.get_width() / 2, e + 0.008, f'{e:.2f} mm\nroll {r:.2f} deg\nlift {lf:.1f}', ha='center', va='bottom', fontsize=7.8)
-    ax2.set_xticks(px); ax2.set_xticklabels([f'Run {i+1}' for i in idx], fontsize=9)
-    ax2.set_ylabel('Placement Error (mm)'); ax2.set_title(f'Post-Fix Repeatability (Zoomed, n={len(idx)})')
-    ax2.set_ylim(0, max(pe) * 1.65 if pe else 1.0); ax2.grid(axis='y', ls='--', alpha=0.4)
+        ax1.text(b.get_x() + b.get_width()/2, e + 1.4, f'{e:.2f}', ha='center', va='bottom', fontsize=7.5)
+    ax1.set_xticks(x); ax1.set_xticklabels(lbls, fontsize=8)
+    ax1.set_ylabel('Placement Error (mm)'); ax1.set_title('Cooperative Transport Error (v1 Pre-Fix vs v2)')
+    ax1.set_ylim(0, max(errs) * 1.18 if errs else 1.0); ax1.grid(axis='y', ls='--', alpha=0.4); ax1.legend(fontsize=8.5)
+    pe = [float(r['place_err_mm']) for r in v2]
+    pr = max((float(r['max_roll_deg']) for r in v2), default=0.0)
+    pp = max((float(r['max_pitch_deg']) for r in v2), default=0.0)
+    px = np.arange(len(v2))
+    ax2.bar(px, pe, color='#16a34a', edgecolor='#14532d', width=0.55)
+    ax2.axhline(np.mean(pe) if pe else 0.0, color='#0f766e', ls='--', lw=1.2, label=f'Mean {np.mean(pe) if pe else 0.0:.2f} mm')
+    ax2.set_xticks(px); ax2.set_xticklabels([f'T{i+1}' for i in range(len(v2))], fontsize=8)
+    ax2.set_ylabel('Placement Error (mm)'); ax2.set_title(f'v2 Repeatability (n={len(v2)}, max roll {pr:.2f}°, pitch {pp:.2f}°)')
+    ax2.set_ylim(0, max(pe) * 1.7 if pe else 1.0); ax2.grid(axis='y', ls='--', alpha=0.4); ax2.legend(fontsize=8.5)
     fig.tight_layout(); out = D / 'coop_performance.png'
     fig.savefig(out, dpi=300, bbox_inches='tight'); plt.close(fig); print('Saved:', out)
 

@@ -1,6 +1,6 @@
 # Modular Robotic Manipulator System — Dual-Arm 6-DoF
 
-ROS 2 Jazzy and Gazebo Harmonic (`gz-sim 8`) simulation framework featuring namespaced dual 6-DoF arms, joint-space **mirror leader-follower** control, `gz.transport13` **closed-loop pick-and-place**, and **cooperative bimanual transport** (`shared_box`, 55 x 540 x 55 mm, 0.20 kg).
+ROS 2 Jazzy & Gazebo Harmonic (`gz-sim 8`): namespaced dual 6-DoF arms, mirror leader-follower, `gz.transport13` closed-loop pick-and-place, and cooperative bimanual transport (`shared_box`, 55 mm (X) x 540 mm (Y) x 55 mm (Z), 0.20 kg).
 
 ## Project Scope & Maturity
 
@@ -9,27 +9,21 @@ ROS 2 Jazzy and Gazebo Harmonic (`gz-sim 8`) simulation framework featuring name
 | Single-arm 4/6-DoF | Implemented | URDF/Xacro, IK, `ros2_control` |
 | Dual-arm namespaced infra | Implemented | Independent `/left_arm` & `/right_arm` controllers & TF prefixes |
 | Mirror leader-follower | Logged | Joint-space mirroring (`q1 -> -q1`, `q5 -> -q5`, swapped fingers) |
-| Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tolerance |
-| Cooperative bimanual transport | Logged | Synchronized Cartesian trajectory + passive `gz.transport13` verification |
-| Active force/impedance & hardware | Future work | Fingers run in `position` mode; simulation-only |
+| Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tol |
+| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy, lift/carry drop & tilt checks |
+| Force/impedance, contact sensors & hardware | Future work | Position-controlled fingers; simulation-only |
 
 ## Quick Start
 
 ```bash
 cd ~/modular_arm_ws && colcon build --symlink-install
 source /opt/ros/jazzy/setup.bash && source ~/modular_arm_ws/install/setup.bash
-
-# Mirror leader-follower (use separate terminals)
 ros2 launch modular_arm_description dual_arm.launch.py world:=mirror
-python3 ~/modular_arm_ws/data/follower_node.py --mode mirror --grip-mode boost --eval-model box_R --csv ~/modular_arm_ws/data/cl_leader_follower_mirror.csv
-python3 ~/modular_arm_ws/data/closed_loop_pick_place.py --world mirror --arm left_arm --tol-mm 12.0
-
-# Cooperative bimanual transport
 ros2 launch modular_arm_description dual_arm.launch.py world:=coop
 python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 ```
 
-## Verified Metrics (Generated from CSV Logs)
+## Verified Metrics (CSV-Backed)
 
 ### 1. Mirror Leader-Follower RMSE (`4593` samples)
 
@@ -41,20 +35,25 @@ python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 | `wrist_pitch_joint` | 4.83° | 3.41° |
 | `wrist_roll_joint` | 1.21° | 0.77° |
 
-![Mirror Leader-Follower RMSE Comparison](rmse_comparison.png)
+![Mirror RMSE Comparison](rmse_comparison.png)
 
 ### 2. Closed-Loop Pick-and-Place (`closed_loop_metrics.csv`, <= 12.0 mm)
 
-- **Classified pass rate:** `5/6`
-- **Latest run:** model `box_L`, lift `85.5 mm`, error `1.9 mm`, success `1`
+- **Pass rate:** `5/6` | **Latest:** `box_L`, lift `85.5 mm`, err `1.9 mm`, success `1`
 
-### 3. Cooperative Bimanual Transport (`coop_metrics.csv`, <= 12.0 mm)
+![Closed-Loop Pick-and-Place Accuracy](closed_loop_accuracy.png)
 
-- **Pre-fix baseline (direct `Retract_Home` collision):** `1` run, error `82.04 mm` (`success=0`)
-- **Post-fix (`Retract_Up` added):** `3/3` pass, mean lift `70.08 mm`, error `0.10 ± 0.04 mm`, max roll `0.03°`, max pitch `0.00°`, drops `0`
+### 3. Cooperative Bimanual Transport (`coop_metrics.csv` v2, <= 12.0 mm)
+
+- **Archived v1 pre-fix (`coop_metrics_v1.csv`, direct `Retract_Home`):** err `82.04 mm` (`success=0`)
+- **v2 (`Retract_Up` + dual checks):** pass `10/10`, grasp proxy `10/10`, drops `0`
+- **Motion & pose:** lift `70.08 ± 0.01 mm` (max sag `0.00 mm`), XY err `0.09 ± 0.08 mm` (max `0.28 mm`)
+- **Tilt & end error:** max roll `0.04°`, max pitch `0.00°`, max `z_err` `0.00 mm`, max tilt `0.00°`, max `yaw_err` `0.00°`
+
+![Cooperative Transport Performance](coop_performance.png)
 
 ## Future Work
 
-- Migrate finger joints to `effort_controllers/JointGroupEffortController` for direct grasp-force regulation.
+- Migrate finger joints to `effort_controllers/JointGroupEffortController` and add contact sensors.
 - Add closed-loop roll/height leveling and impedance control during bimanual transport.
-- Validate kinematic and control pipelines on physical hardware.
+- Validate control pipelines on physical hardware.
