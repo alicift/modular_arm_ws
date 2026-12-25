@@ -94,7 +94,7 @@ def launch_setup(context):
     world_arg = LaunchConfiguration('world').perform(context)
 
     pkg = get_package_share_directory('modular_arm_description')
-    world_file = 'dual_arm_mirror_world.sdf' if world_arg == 'mirror' else 'dual_arm_world.sdf'
+    world_file = {'mirror': 'dual_arm_mirror_world.sdf', 'coop': 'dual_arm_coop_world.sdf'}.get(world_arg, 'dual_arm_world.sdf')
     world_path = os.path.join(pkg, 'worlds', world_file)
     xacro_file = os.path.join(pkg, 'urdf', 'modular_arm.urdf.xacro')
     ctrl_file = os.path.join(pkg, 'config', 'controllers_dual_6dof.yaml')
