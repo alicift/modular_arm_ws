@@ -44,6 +44,13 @@ _, _, yw_mx = ms(v2_rows, 'yaw_err_deg')
 pre_s = f"{float(co_pre[0]['place_err_mm']):.2f} mm" if co_pre else "N/A"
 
 img = lambda pfx, fn, alt: f"\n![{alt}]({pfx}{fn})\n" if (d / fn).exists() else ""
+rob_rows = read_csv(d / 'coop_robustness.csv')
+rob_un = [r for r in rob_rows if not r.get('case','').endswith('_comp')]
+rob_co = [r for r in rob_rows if r.get('case','').endswith('_comp')]
+rob_un_ok = sum(1 for r in rob_un if r.get('success') == '1')
+rob_co_ok = sum(1 for r in rob_co if r.get('success') == '1')
+rob_tbl = [f"| `{r['case']}` | `{r['l_state']}/{r['r_state']}` | {r['lift_rise_mm']} | {r['carry_sag_mm']} | {r['max_roll_deg']} | {r['place_err_mm']} | {r['success']} |" for r in rob_rows]
+
 def build(pfx):
     return (
         "# Modular Robotic Manipulator System — Dual-Arm 6-DoF\n\n"
@@ -55,13 +62,16 @@ def build(pfx):
         "| Dual-arm namespaced infra | Implemented | Independent `/left_arm` & `/right_arm` controllers & TF prefixes |\n"
         "| Mirror leader-follower | Logged | Joint-space mirroring (`q1 -> -q1`, `q5 -> -q5`, swapped fingers) |\n"
         "| Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tol |\n"
-        "| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy, lift/carry drop & tilt checks |\n"
+        "| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy (indirect, non-contact), lift/carry drop & tilt checks |\n"
         "| Force/impedance, contact sensors & hardware | Future work | Position-controlled fingers; simulation-only |\n\n"
-        f"## Quick Start\n\n{bt}bash\ncd ~/modular_arm_ws && colcon build --symlink-install\n"
-        "source /opt/ros/jazzy/setup.bash && source ~/modular_arm_ws/install/setup.bash\n"
-        "ros2 launch modular_arm_description dual_arm.launch.py world:=mirror\n"
-        "ros2 launch modular_arm_description dual_arm.launch.py world:=coop\n"
-        f"python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90\n{bt}\n\n"
+        f"## Quick Start\n\nRun mirror and coop as **separate simulation sessions** (stop the active launch with `Ctrl+C` before switching worlds).\n\n"
+        f"### Session A — Mirror Leader-Follower & Closed-Loop\n{bt}bash\n"
+        "# Terminal 1 (Gazebo)\nros2 launch modular_arm_description dual_arm.launch.py world:=mirror\n"
+        "# Terminal 2 (Follower logger)\npython3 ~/modular_arm_ws/data/follower_node.py --mode mirror --grip-mode boost --eval-model box_R --csv ~/modular_arm_ws/data/cl_leader_follower_mirror.csv\n"
+        f"# Terminal 3 (Closed-loop leader)\npython3 ~/modular_arm_ws/data/closed_loop_pick_place.py --world mirror --arm left_arm --tol-mm 12.0\n{bt}\n\n"
+        f"### Session B — Cooperative Bimanual Transport (stop Session A first)\n{bt}bash\n"
+        "# Terminal 1 (Gazebo)\nros2 launch modular_arm_description dual_arm.launch.py world:=coop\n"
+        f"# Terminal 2 (Bimanual runner)\npython3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90\n{bt}\n\n"
         "## Verified Metrics (CSV-Backed)\n\n"
         f"### 1. Mirror Leader-Follower RMSE (`{len(new_rows)}` samples)\n\n"
         "| Joint | Before (`leader_follower_mirror.csv`) | After (`cl_leader_follower_mirror.csv`) |\n| :--- | :---: | :---: |\n"
@@ -75,6 +85,12 @@ def build(pfx):
         f"- **Motion & pose:** lift `{lm:.2f} ± {ls:.2f} mm` (max sag `{sag_mx:.2f} mm`), XY err `{em:.2f} ± {es:.2f} mm` (max `{emx:.2f} mm`)\n"
         f"- **Tilt & end error:** max roll `{rl_mx:.2f}°`, max pitch `{pt_mx:.2f}°`, max `z_err` `{ez_mx:.2f} mm`, max tilt `{et_mx:.2f}°`, max `yaw_err` `{yw_mx:.2f}°`\n"
         + img(pfx, 'coop_performance.png', 'Cooperative Transport Performance') +
+        "\n### 4. Cooperative Robustness Sweep (`coop_robustness.csv`)\n\n"
+        f"- **Uncompensated:** `{rob_un_ok}/{len(rob_un)}` pass (`yaw±3°` triggered safe `JAM` abort before lift)\n"
+        f"- **With `--use-box-yaw`:** `{rob_co_ok}/{len(rob_co)}` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)\n\n"
+        "| Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |\n"
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+        + "\n".join(rob_tbl) + "\n"
         "\n## Future Work\n\n- Migrate finger joints to `effort_controllers/JointGroupEffortController` and add contact sensors.\n"
         "- Add closed-loop roll/height leveling and impedance control during bimanual transport.\n"
         "- Validate control pipelines on physical hardware.\n"

@@ -10,16 +10,28 @@ ROS 2 Jazzy & Gazebo Harmonic (`gz-sim 8`): namespaced dual 6-DoF arms, mirror l
 | Dual-arm namespaced infra | Implemented | Independent `/left_arm` & `/right_arm` controllers & TF prefixes |
 | Mirror leader-follower | Logged | Joint-space mirroring (`q1 -> -q1`, `q5 -> -q5`, swapped fingers) |
 | Closed-loop pick-and-place | Logged | Direct `gz.transport13` pose, `/clock` sync, 3-state retry, 12 mm tol |
-| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy, lift/carry drop & tilt checks |
+| Cooperative bimanual transport | Logged (v2) | Sync Cartesian trajectory, joint-state grasp proxy (indirect, non-contact), lift/carry drop & tilt checks |
 | Force/impedance, contact sensors & hardware | Future work | Position-controlled fingers; simulation-only |
 
 ## Quick Start
 
+Run mirror and coop as **separate simulation sessions** (stop the active launch with `Ctrl+C` before switching worlds).
+
+### Session A — Mirror Leader-Follower & Closed-Loop
 ```bash
-cd ~/modular_arm_ws && colcon build --symlink-install
-source /opt/ros/jazzy/setup.bash && source ~/modular_arm_ws/install/setup.bash
+# Terminal 1 (Gazebo)
 ros2 launch modular_arm_description dual_arm.launch.py world:=mirror
+# Terminal 2 (Follower logger)
+python3 ~/modular_arm_ws/data/follower_node.py --mode mirror --grip-mode boost --eval-model box_R --csv ~/modular_arm_ws/data/cl_leader_follower_mirror.csv
+# Terminal 3 (Closed-loop leader)
+python3 ~/modular_arm_ws/data/closed_loop_pick_place.py --world mirror --arm left_arm --tol-mm 12.0
+```
+
+### Session B — Cooperative Bimanual Transport (stop Session A first)
+```bash
+# Terminal 1 (Gazebo)
 ros2 launch modular_arm_description dual_arm.launch.py world:=coop
+# Terminal 2 (Bimanual runner)
 python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 ```
 
@@ -51,6 +63,24 @@ python3 ~/modular_arm_ws/data/coop_bimanual.py --grip-yaw 90
 - **Tilt & end error:** max roll `0.04°`, max pitch `0.00°`, max `z_err` `0.00 mm`, max tilt `0.00°`, max `yaw_err` `0.00°`
 
 ![Cooperative Transport Performance](coop_performance.png)
+
+### 4. Cooperative Robustness Sweep (`coop_robustness.csv`)
+
+- **Uncompensated:** `6/8` pass (`yaw±3°` triggered safe `JAM` abort before lift)
+- **With `--use-box-yaw`:** `2/2` pass (`yaw_err_deg` logs `|end_yaw - start_yaw|`)
+
+| Case | Grasp (`L/R`) | Lift (mm) | CarrySag (mm) | Max Roll (°) | XY Err (mm) | Pass |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `nominal` | `OK/OK` | 70.08 | 0.07 | 0.02 | 0.16 | 1 |
+| `dx+5_dy+5` | `OK/OK` | 70.08 | 0.07 | 0.02 | 0.06 | 1 |
+| `dx-5_dy-5` | `OK/OK` | 70.09 | 0.08 | 0.03 | 0.11 | 1 |
+| `yaw+3deg` | `JAM/JAM` | 0.0 | 0.0 | 0.0 | 100.08 | 0 |
+| `yaw-3deg` | `JAM/OK` | 0.0 | 0.0 | 0.0 | 106.21 | 0 |
+| `short_0.30` | `OK/OK` | 70.02 | 0.01 | 0.02 | 0.02 | 1 |
+| `far_0.38` | `OK/OK` | 70.26 | 0.24 | 0.02 | 2.05 | 1 |
+| `lat_y+0.04` | `OK/OK` | 70.1 | 0.09 | 0.02 | 0.08 | 1 |
+| `yaw3.0_comp` | `OK/OK` | 70.09 | 0.07 | 0.04 | 0.1 | 1 |
+| `yaw-3.0_comp` | `OK/OK` | 70.09 | 0.07 | 0.04 | 0.13 | 1 |
 
 ## Future Work
 
